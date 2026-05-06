@@ -1,0 +1,30 @@
+# =========================
+# Python & Virtual Environments
+# =========================
+venv/
+env/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# =========================
+# Data Files (Recommended to ignore)
+# =========================
+# GitHub has a 100MB file limit. It is best practice to ignore your datasets.
+*.csv
+*.xlsx
+data/
+
+# =========================
+# IDE & System Files
+# =========================
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# =========================
+# Streamlit Secrets (Crucial for Security)
+# =========================
+.streamlit/secrets.toml
