@@ -37,16 +37,22 @@ def render():
             action = "No action required" if zone == 'A_Nominal' else "Monitor at next scheduled service"
         
         elif zone == 'C_Alarm':
-            status = "⚠️ Degraded"
-            action = f"Monitor — {MACHINE_QUALITY_RISKS[m]}"
+            if m in maintenance_plan:
+                safe_units = maintenance_plan[m]['safe_units']
+                m_start = maintenance_plan[m]['maint_start']
+                status = f"🔧 Preventive Maintenance (Day {m_start})"
+                action = f"Service after Phase 1 ({safe_units} shafts max)"
+            else:
+                status = "⚠️ Degraded"
+                action = f"Monitor — {MACHINE_QUALITY_RISKS[m]}"
             
         elif zone == 'D_Danger':
             if m in maintenance_plan:
                 safe_units = maintenance_plan[m]['safe_units']
                 m_start = maintenance_plan[m]['maint_start']
                 m_end = maintenance_plan[m]['maint_end']
-                status = f"🔧 Maintenance Planned (Day {m_start}–{m_end})"
-                action = f"Send for service after completing {safe_units} shafts (Phase 1)"
+                status = f"🔧 Corrective Maintenance (Day {m_start}–{m_end})"
+                action = f"Send for service after {safe_units} shafts (Phase 1)"
             else:
                 status = "🔴 Critical"
                 action = "Schedule immediate service"

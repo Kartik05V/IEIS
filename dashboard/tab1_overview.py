@@ -24,7 +24,7 @@ def render():
     if plan:
         st.subheader("🚨 Pipeline Status: Critical Maintenance Alert")
         for m, details in plan.items():
-            if details['zone'] in ('D_Danger', 'DROPOUT'):
+            if details['zone'] in ('C_Alarm', 'D_Danger', 'DROPOUT'):
                 msg = (
                     f"**{m.replace('_', ' ')}** ({details['zone']}) — "
                     f"Planned maintenance window **Day {details['maint_start']} to Day {details['maint_end']}**.\n\n"
