@@ -65,7 +65,7 @@ SAFE_HOURS_D_DANGER = {
     'Cylindrical_Grinder': 6, 'Hydraulic_Press': 4,   
 }
 
-SAFE_HOURS_C_ALARM = 32  # Approx 2 days of double-shift safe running
+SAFE_HOURS_C_ALARM = 32  # Approx 2 days of double-shift safe running before PM
 
 MAINTENANCE_DAYS = {
     'C_Alarm':  1,   # 1 Day Preventive Maintenance

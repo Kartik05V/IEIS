@@ -1,5 +1,5 @@
 """
-helpers.py — Core scheduling logic. Now with Global Hour Optimization.
+helpers.py — Core scheduling logic. Upgraded with Global Round-Robin Load Balancing.
 """
 
 import math
@@ -21,7 +21,8 @@ def calculate_slot_score(machine: str, hour: int, iso_zone: str) -> float:
     tariff      = TARIFF_BY_HOUR[hour]
     letter      = ISO_TO_LETTER[iso_zone]
     power_kw    = AVERAGE_POWER_KW[machine][letter]
-    return (power_kw * tariff) + (BASE_WEAR_COST[machine] * ZONE_MULTIPLIER[iso_zone])
+    score = (power_kw * tariff) + (BASE_WEAR_COST[machine] * ZONE_MULTIPLIER[iso_zone])
+    return round(score, 2)
 
 def generate_schedule(N_shafts: int, X_days: int, iso_zones: dict, shift_key: str):
     shift_hours = SHIFT_WINDOWS[shift_key]
@@ -99,14 +100,17 @@ def generate_schedule(N_shafts: int, X_days: int, iso_zones: dict, shift_key: st
             if active_machines:
                 for h in shift_hours:
                     score = sum(calculate_slot_score(m, h, eff_zones[m]) for m in active_machines)
+                    score = round(score, 2)
                     phase = 1 if day < maint_start else 3
                     global_slots.append({
                         'day': day, 'hour': h, 'score': score, 
                         'phase': phase, 'active_machines': active_machines
                     })
 
-    # ── 4. Global Greedy Allocation (Cheapest Across ALL Days First) ─────────
-    global_slots.sort(key=lambda x: x['score']) # Sort lowest cost to highest
+    # ── 4. Global Round-Robin Allocation ─────────────────────────────────────
+    # The magic fix: Sort by Score, then Hour, then Day. This perfectly spreads 
+    # equal-cost slots (like 06:00am) horizontally across all 5 days!
+    global_slots.sort(key=lambda x: (x['score'], x['hour'], x['day'])) 
 
     shafts_remaining = float(N_shafts)
     daily_shafts = {d: 0.0 for d in range(1, X_days + 1)}
@@ -147,10 +151,10 @@ def generate_schedule(N_shafts: int, X_days: int, iso_zones: dict, shift_key: st
         for m in MACHINES:
             schedule[day][m] = {}
             for h in range(24):
-                if h not in shift_hours:       schedule[day][m][h] = 'OUTSIDE_SHIFT'
+                if h not in shift_hours:           schedule[day][m][h] = 'OUTSIDE_SHIFT'
                 elif m_states[m] == 'MAINTENANCE': schedule[day][m][h] = 'MAINTENANCE'
                 elif m_states[m] == 'STARVED':     schedule[day][m][h] = 'STARVED'
-                else:                          schedule[day][m][h] = 'PENDING'
+                else:                              schedule[day][m][h] = 'PENDING'
 
     # Apply assigned RUN slots
     for day, h, active_machines in assigned_run_slots:

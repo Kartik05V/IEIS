@@ -14,7 +14,7 @@ def render():
     # ── Guard: require schedule generation first ──────────────────────────────
     if s_state.schedule is None:
         st.info("👈 Please configure and generate a schedule in the **Schedule Configuration** tab first.")
-        return  # FIX: Used return instead of st.stop() to prevent breaking the app
+        return 
 
     iso_zones        = s_state.iso_zones
     vib_rms_inputs   = s_state.vib_rms_inputs
@@ -31,7 +31,6 @@ def render():
         zone = iso_zones[m]
         rms = vib_rms_inputs[m]
         
-        # Determine Status and Action based on zone
         if zone in ('A_Nominal', 'B_Acceptable'):
             status = "✅ Healthy"
             action = "No action required" if zone == 'A_Nominal' else "Monitor at next scheduled service"
@@ -61,7 +60,6 @@ def render():
             status = "🚫 Machine Offline"
             action = "Remove from service immediately for overhaul"
 
-        # Badge prefix for zone column
         badge = {
             'A_Nominal':'🟢 ', 'B_Acceptable':'🟡 ',
             'C_Alarm':'🟠 ', 'D_Danger':'🔴 ', 'DROPOUT':'🔴 '
@@ -75,12 +73,7 @@ def render():
             "Required Action": action
         })
 
-    # Render as an interactive dataframe
-    st.dataframe(
-        pd.DataFrame(table_data), 
-        use_container_width=True,
-        hide_index=True
-    )
+    st.dataframe(pd.DataFrame(table_data), use_container_width=True, hide_index=True)
 
     st.markdown("---")
 
@@ -89,8 +82,6 @@ def render():
     
     alerts_triggered = False
     
-    # We only show ML alerts for machines that CURRENTLY look healthy (Zone A or B)
-    # but the model predicts will degrade during the requested production run.
     for m in MACHINES:
         zone = iso_zones[m]
         if zone in ('A_Nominal', 'B_Acceptable') and health_labels.get(m) == 1:
