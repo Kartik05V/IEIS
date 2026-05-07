@@ -1,97 +1,32 @@
-"""
-tab3_health.py — Machine health monitoring and ML-driven early warnings.
-"""
+# =============================================================================
+# dashboard/tab3_health.py
+# =============================================================================
 
 import streamlit as st
 import pandas as pd
-from utils.constants import MACHINES, MACHINE_QUALITY_RISKS
+from utils.constants import MACHINES, MACHINE_DISPLAY_NAMES, BOTTLENECK_MINUTES
+from utils.helpers import impute_vib_features, zone_badge_html
 
-def render():
-    st.header("Machine Health & Maintenance Directives")
+def render_tab3():
+    st.header("Post-Production Health Audit")
+    if not st.session_state.get('traj'):
+        st.info("👈 Run the Optimization Engine first.")
+        return
 
-    s_state = st.session_state
-
-    # ── Guard: require schedule generation first ──────────────────────────────
-    if s_state.schedule is None:
-        st.info("👈 Please configure and generate a schedule in the **Schedule Configuration** tab first.")
-        return 
-
-    iso_zones        = s_state.iso_zones
-    vib_rms_inputs   = s_state.vib_rms_inputs
-    health_labels    = s_state.health_labels
-    maintenance_plan = s_state.maintenance_plan
-    X_days           = s_state.X_days
-
-    # ── 1. Current Machine Health Table ───────────────────────────────────────
-    st.subheader("Current Asset Status")
-    
-    table_data = []
-    
-    for m in MACHINES:
-        zone = iso_zones[m]
-        rms = vib_rms_inputs[m]
-        
-        if zone in ('A_Nominal', 'B_Acceptable'):
-            status = "✅ Healthy"
-            action = "No action required" if zone == 'A_Nominal' else "Monitor at next scheduled service"
-        
-        elif zone == 'C_Alarm':
-            if m in maintenance_plan:
-                safe_units = maintenance_plan[m]['safe_units']
-                m_start = maintenance_plan[m]['maint_start']
-                status = f"🔧 Preventive Maintenance (Day {m_start})"
-                action = f"Service after Phase 1 ({safe_units} shafts max)"
-            else:
-                status = "⚠️ Degraded"
-                action = f"Monitor — {MACHINE_QUALITY_RISKS[m]}"
-            
-        elif zone == 'D_Danger':
-            if m in maintenance_plan:
-                safe_units = maintenance_plan[m]['safe_units']
-                m_start = maintenance_plan[m]['maint_start']
-                m_end = maintenance_plan[m]['maint_end']
-                status = f"🔧 Corrective Maintenance (Day {m_start}–{m_end})"
-                action = f"Send for service after {safe_units} shafts (Phase 1)"
-            else:
-                status = "🔴 Critical"
-                action = "Schedule immediate service"
-                
-        elif zone == 'DROPOUT':
-            status = "🚫 Machine Offline"
-            action = "Remove from service immediately for overhaul"
-
-        badge = {
-            'A_Nominal':'🟢 ', 'B_Acceptable':'🟡 ',
-            'C_Alarm':'🟠 ', 'D_Danger':'🔴 ', 'DROPOUT':'🔴 '
-        }
-
-        table_data.append({
-            "Machine": m.replace('_', ' '),
-            "Vib_RMS (mm/s)": f"{rms:.4f}",
-            "Current Zone": f"{badge[zone]}{zone.replace('_', ' ')}",
-            "Status": status,
-            "Required Action": action
-        })
-
-    st.dataframe(pd.DataFrame(table_data), use_container_width=True, hide_index=True)
+    st.subheader("Predicted Health After Completion")
+    cols = st.columns(len(MACHINES))
+    for i, m in enumerate(MACHINES):
+        final_rms = st.session_state['traj'][m]['history'][-1]
+        zone = impute_vib_features(m, final_rms)['zone']
+        with cols[i]:
+            st.markdown(f"**{MACHINE_DISPLAY_NAMES[m]}**")
+            st.markdown(f"### {final_rms:.3f} mm/s")
+            st.markdown(zone_badge_html(zone), unsafe_allow_html=True)
 
     st.markdown("---")
-
-    # ── 2. ML Health Deterioration Alerts ─────────────────────────────────────
-    st.subheader("🤖 Predictive Health Alerts (XGBoost)")
-    
-    alerts_triggered = False
-    
-    for m in MACHINES:
-        zone = iso_zones[m]
-        if zone in ('A_Nominal', 'B_Acceptable') and health_labels.get(m) == 1:
-            alerts_triggered = True
-            st.warning(
-                f"**⚠️ {m.replace('_',' ')} — Health deterioration predicted during this {X_days}-day run.**\n\n"
-                f"**Current state:** {zone} at {vib_rms_inputs[m]:.4f} mm/s\n\n"
-                f"**Risk:** {MACHINE_QUALITY_RISKS[m]}\n\n"
-                f"**Recommendation:** Physically inspect this machine before committing to the full production quota. The current vibration signature matches historical pre-failure patterns."
-            )
-
-    if not alerts_triggered:
-        st.success("✅ ML Model confirms all Zone A & B machines are stable and expected to survive the current production run without crossing into Alarm/Danger states.")
+    st.subheader("Scheduled Maintenance Log")
+    maint = st.session_state.get('maint', {})
+    if maint:
+        log = [{"Machine": MACHINE_DISPLAY_NAMES[m], "Day": info['day'], "Hours": f"{info['hours'][0]:02d}:00 - {info['hours'][-1]+1:02d}:00", "Initial Zone": info['zone_before']} for m, info in maint.items()]
+        st.table(pd.DataFrame(log))
+    else: st.write("No maintenance events required for this batch.")
