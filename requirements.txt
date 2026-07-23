@@ -1,18 +1,7 @@
-# Dashboard and UI
 streamlit
-
-# Data Processing and Numerical Operations
 pandas
-numpy
-
-# Mathematical Optimization (MILP)
 pulp
-
-# Machine Learning and Modeling
+plotly
 xgboost
 scikit-learn
-imbalanced-learn
 joblib
-
-# Visualization
-plotly
